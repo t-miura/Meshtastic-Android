@@ -1,0 +1,99 @@
+name: Fork CI (Verify & Build)
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_lint:
+        description: "Run Detekt, ktlint/ktfmt, and vendored plugin check"
+        type: boolean
+        default: true
+      run_unit_tests:
+        description: "Run JVM (incl. screenshots) and Android unit tests"
+        type: boolean
+        default: true
+      run_android_build:
+        description: "Build FOSS & Google debug APKs (signed with debug.keystore)"
+        type: boolean
+        default: true
+      run_licenses_check:
+        description: "Verify Acknowledgements license list (aboutlibraries)"
+        type: boolean
+        default: true
+      run_web_tests:
+        description: "Run core modules wasmJs tests (includes core:model)"
+        type: boolean
+        default: true
+      run_web_build:
+        description: "Build & smoke-test Compose Wasm webApp + non-core wasmJs tests"
+        type: boolean
+        default: false
+      run_desktop_builds:
+        description: "Package Desktop executable JARs (4-OS matrix; large artifacts)"
+        type: boolean
+        default: false
+      run_ios_compile:
+        description: "Compile all KMP modules for iosSimulatorArm64 (macos-latest)"
+        type: boolean
+        default: false
+      upload_artifacts:
+        description: "Upload debug APKs (and Desktop JARs if enabled; 7-day retention)"
+        type: boolean
+        default: true
+      save_cache:
+        description: "Save Kotlin Toolchain & build/ caches (recommended on default branch for-jp)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-and-build:
+    name: Build & Verify
+    uses: ./.github/workflows/reusable-check.yml
+    permissions:
+      contents: read
+    with:
+      run_lint: ${{ inputs.run_lint }}
+      run_unit_tests: ${{ inputs.run_unit_tests }}
+      run_android_build: ${{ inputs.run_android_build }}
+      run_licenses_check: ${{ inputs.run_licenses_check }}
+      run_web_tests: ${{ inputs.run_web_tests }}
+      run_web_build: ${{ inputs.run_web_build }}
+      run_desktop_builds: ${{ inputs.run_desktop_builds }}
+      run_ios_compile: ${{ inputs.run_ios_compile }}
+      upload_artifacts: ${{ inputs.upload_artifacts }}
+      save_cache: ${{ inputs.save_cache && github.ref_name == github.event.repository.default_branch }}
+
+  prune-caches:
+    name: Prune superseded caches
+    needs: validate-and-build
+    if: ${{ !cancelled() && inputs.save_cache && github.ref_name == github.event.repository.default_branch }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Keep newest cache entry per family on default branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CACHE_REF: ${{ github.ref }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/caches?ref=$CACHE_REF&per_page=100" --jq '
+            (now - 172800 | todate) as $stale
+            | .actions_caches
+            | map(select(.key | test("^(kotlin|ktc-build)-")))
+            | map(. + {family: (.key | if startswith("ktc-build-")
+                then sub("-[0-9a-f]+-[0-9]{4}-[0-9]{2}-[0-9]{2}$"; "") else sub("-[0-9a-f]+$"; "") end)})
+            | group_by(.family)
+            | map(sort_by(.created_at) | (.[:-1][]), (.[-1] | select(.last_accessed_at < $stale)))
+            | .[] | "\(.id) \(.key)"' > superseded.txt
+          while read -r id key; do
+            [ -n "$id" ] || continue
+            echo "Deleting $key"
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id" || echo "::warning::Could not delete $key"
+          done < superseded.txt
