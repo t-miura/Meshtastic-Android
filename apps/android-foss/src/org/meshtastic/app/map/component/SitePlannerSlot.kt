@@ -53,7 +53,7 @@ fun SitePlannerSlot(
     val offlineTerrain = rememberDownloadedTerrain()
 
     SitePlannerHost(
-        initialParams = subject.toSitePlannerParams(channelSet),
+        initialParams = subject.toSitePlannerParams(channelSet, ourNode),
         estimate = rememberCoverageEstimate(offlineTerrain),
         onDismiss = session.onDismiss,
         onImport = { name, geoJson, latitude, longitude, nodeNum ->

@@ -16,16 +16,17 @@
  */
 package org.meshtastic.feature.xr
 
+import org.meshtastic.core.model.frequencyPlan
 import org.meshtastic.proto.ChannelSet
 import org.meshtastic.proto.Config
-import org.meshtastic.sdk.LoRaFrequency
 
 /** The radio's center frequency, including the primary channel's name when the firmware hashes its slot. */
-fun terrainFrequencyMHz(lora: Config.LoRaConfig?, channels: ChannelSet?): Double {
+fun terrainFrequencyMHz(lora: Config.LoRaConfig?, channels: ChannelSet?, jpAribGrid: Boolean = false): Double {
     if (lora == null) return DEFAULT_TERRAIN_FREQUENCY_MHZ
     val name = channels?.settings?.firstOrNull()?.name.orEmpty()
     // A saved override is not range-checked by the firmware, so a non-positive one falls back too.
-    return LoRaFrequency.plan(lora, name).frequencyMHz?.toDouble()?.takeIf { it > 0.0 } ?: DEFAULT_TERRAIN_FREQUENCY_MHZ
+    return lora.frequencyPlan(name, jpAribGrid).frequencyMHz?.toDouble()?.takeIf { it > 0.0 }
+        ?: DEFAULT_TERRAIN_FREQUENCY_MHZ
 }
 
 /** Used until the connected radio reports a frequency plan. */

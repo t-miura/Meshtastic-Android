@@ -140,7 +140,7 @@ fun LinkProfileHost(
             )
             NodeField(Res.string.map_line_of_sight_from, placed, from) { fromNum = it.num }
             NodeField(Res.string.map_line_of_sight_to, placed, to) { toNum = it.num }
-            LinkResult(linkBetween(from, to), channelSet.linkFrequencyMHz(), profiler)
+            LinkResult(linkBetween(from, to), channelSet.linkFrequencyMHz(ourNode), profiler)
             Text(
                 text = stringResource(Res.string.site_planner_terrain_credit),
                 style = MaterialTheme.typography.labelSmall,
@@ -174,9 +174,12 @@ private fun Node.linkEnd(): LinkEnd =
     LinkEnd(LatLon(latitude, longitude), LinkEnd.mastMeters(user.role in INFRASTRUCTURE_ROLES))
 
 /** The frequency the link is checked at: the primary channel's, or the planner's default with no radio connected. */
-internal fun ChannelSet?.linkFrequencyMHz(): Double =
-    this?.primaryChannel?.frequencyPlan?.frequencyMHz?.toDouble()?.takeIf { it > 0.0 }
-        ?: SitePlannerParams.DEFAULT_TX_FREQ_MHZ
+internal fun ChannelSet?.linkFrequencyMHz(radio: Node? = null): Double = this?.primaryChannel
+    ?.copy(jpAribGrid = radio?.capabilities?.supportsJpAribSlotGrid == true)
+    ?.frequencyPlan
+    ?.frequencyMHz
+    ?.toDouble()
+    ?.takeIf { it > 0.0 } ?: SitePlannerParams.DEFAULT_TX_FREQ_MHZ
 
 private sealed interface LinkState {
     data object Idle : LinkState

@@ -45,7 +45,7 @@ internal fun WebSitePlannerSlot(
     val subject = session.nodeNum?.let { num -> nodes.firstOrNull { it.num == num } } ?: ourNode
 
     SitePlannerHost(
-        initialParams = subject.toSitePlannerParams(channelSet),
+        initialParams = subject.toSitePlannerParams(channelSet, ourNode),
         estimate = rememberCoverageEstimate(),
         onDismiss = session.onDismiss,
         onImport = { name, geoJson, latitude, longitude, nodeNum ->

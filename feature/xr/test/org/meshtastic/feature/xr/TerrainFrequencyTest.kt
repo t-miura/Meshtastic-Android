@@ -89,4 +89,17 @@ class TerrainFrequencyTest {
         assertNotEquals(DEFAULT_TERRAIN_FREQUENCY_MHZ, expected)
         assertEquals(expected, terrainFrequencyMHz(lora, channels()))
     }
+
+    @Test
+    fun `jp terrain frequency follows ARIB STD-T108 gate`() {
+        val lora = lora {
+            region = RegionCode.JP
+            use_preset = true
+            modem_preset = ModemPreset.NARROW_SLOW
+            channel_num = 2
+        }
+
+        assertEquals(920.59375, terrainFrequencyMHz(lora, channels(), jpAribGrid = false), 0.001)
+        assertEquals(920.8, terrainFrequencyMHz(lora, channels(), jpAribGrid = true), 0.001)
+    }
 }

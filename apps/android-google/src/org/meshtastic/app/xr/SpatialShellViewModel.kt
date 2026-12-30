@@ -182,8 +182,16 @@ class SpatialShellViewModel(
         radioConfigRepository.localConfigFlow.map { it.lora.snrLimit }.distinctUntilChanged()
 
     val frequencyMHz: StateFlow<Double> =
-        combine(radioConfigRepository.localConfigFlow, radioConfigRepository.channelSetFlow) { config, channels ->
-            terrainFrequencyMHz(config.lora, channels)
+        combine(
+            radioConfigRepository.localConfigFlow,
+            radioConfigRepository.channelSetFlow,
+            nodeRepository.ourNodeInfo,
+        ) { config, channels, ourNode ->
+            terrainFrequencyMHz(
+                config.lora,
+                channels,
+                jpAribGrid = ourNode?.capabilities?.supportsJpAribSlotGrid == true,
+            )
         }
             .distinctUntilChanged()
             .stateInWhileSubscribed(DEFAULT_TERRAIN_FREQUENCY_MHZ)
